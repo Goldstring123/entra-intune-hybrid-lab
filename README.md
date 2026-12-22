@@ -1,5 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36693686/README.md)
-# entra-intune-hybrid-lab# Hybrid Identity Lab: Entra Cloud Sync, Conditional Access, and Intune
+# Hybrid Identity Lab: Entra Cloud Sync, Conditional Access, and Intune
 
 Extends my on-premises lab: **[home-lab-active-directory](https://github.com/Goldstring123/home-lab-active-directory)** (Windows Server 2022 domain `lab.local`, DC01, CLIENT01).
 
@@ -15,86 +14,64 @@ DC01 (lab.local) --> Entra Cloud Sync agent (gMSA) --> Entra ID tenant --> Intun
 
 ## Summary
 
-| Goal | What I did | Screenshots |
-|---|---|---|
-| Tenant, users, groups, licenses | Created a trial tenant, synced 4 users and 1 group, assigned Entra ID P2 and Intune licenses to the synced group | 02, 05, 06, 08 |
-| Hybrid sync (main part) | Entra Cloud Sync agent on DC01 using a gMSA, scoped to one AD group, password hash sync on | 03, 04, 05, 07 |
-| MFA and Conditional Access | CA001 requires MFA for the pilot group; created in report-only mode, then enforced | 09, 10 |
-| Intune | Entra-joined and enrolled a Windows 11 VM; compliance policy and a Settings catalog policy | 11, 12, 13 |
+| Goal | What I did |
+|---|---|
+| Tenant, users, groups, licenses | Trial tenant, 4 synced users and 1 group, Entra ID P2 and Intune licenses assigned to the synced group |
+| Hybrid sync (main part) | Entra Cloud Sync agent on DC01 using a gMSA, scoped to one AD group, password hash sync on |
+| MFA and Conditional Access | CA001 requires MFA for the pilot group; built in report-only mode, then enforced |
+| Intune | Entra-joined and enrolled a Windows 11 VM; compliance policy and a Settings catalog policy |
 
 ## Design decisions
 
 - **Scoped sync by group, not by OU.** Moving users out of Sales, IT, and HR would have broken my Sales GPO and ticket workflows. I created `GG-EntraSync-Test` in a new `EntraSync` OU and synced only its four members: mlopez, jcarter (Sales), gkim (HR), dwhitfield (IT).
 - **Left `@lab.local` UPNs alone.** `.local` can't be verified in Entra, so synced users sign in as `user@<tenant>.onmicrosoft.com`. My AD, GPOs, and PowerShell scripts were unchanged.
-- **Least privilege.** A separate cloud-only `Sync Admin` account holds only the Hybrid Identity Administrator role. The Global Administrator account is not used for the agent.
+- **Least privilege.** A separate cloud-only `Sync Admin` account holds only the Hybrid Identity Administrator role.
 - **Separate Windows 11 VM for Intune.** CLIENT01 is domain-joined, so I built CLIENT02 as a cloud-only, Entra-joined device.
 - **Cost control.** Both trials had recurring billing turned off, checked right after sign-up.
 
-## 1. Baseline and trial setup
+## Baseline and trial setup
 
-![AD baseline](screenshots/01-ad-baseline-users.png)
-![Intune trial billing](screenshots/02-billing-intune-trial-recurring-off.png)
-![Entra P2 trial billing](screenshots/02-billing-entra-p2-trial-recurring-off.png)
+![AD baseline: lab.local users before any changes](screenshots/01-ad-baseline-users.png)
+![Intune trial: recurring billing off](screenshots/02-billing-intune-trial-recurring-off.png)
 
-## 2. Hybrid sync with Entra Cloud Sync
+## Hybrid sync with Entra Cloud Sync
 
-The agent runs on DC01 and uses a group managed service account (this needed a KDS root key, which I created first).
+The agent runs on DC01 under a group managed service account (this needed a KDS root key, which I created first). I set the scope before enabling anything, because the default is "All users and groups".
 
-![gMSA](screenshots/03-cloud-sync-agent-gmsa-service-account.png)
-![Connect AD](screenshots/03-cloud-sync-agent-connect-active-directory.png)
-![Healthy](screenshots/03-cloud-sync-configuration-healthy.png)
-
-I checked the scope before enabling anything, because the default is "All users and groups".
-
-![Disabled before enable](screenshots/04-cloud-sync-config-before-enable.png)
-![Scope: selected group](screenshots/04-cloud-sync-scope-selected-group.png)
-
-Results: four users and the group, all Success.
-
-![Provisioning logs](screenshots/05-provisioning-logs-success.png)
-![Provisioning steps](screenshots/05-provisioning-log-steps-in-scope.png)
-![UPN sent from AD](screenshots/05-provisioning-upn-sent-as-lab-local.png)
-![Synced users](screenshots/06-entra-users-synced-4-users.png)
-![Synced group](screenshots/06-entra-group-members-synced.png)
+![Cloud Sync configuration healthy](screenshots/03-cloud-sync-configuration-healthy.png)
+![Scope: only the selected group](screenshots/04-cloud-sync-scope-selected-group.png)
+![Provisioning logs: four users, all Success](screenshots/05-provisioning-logs-success.png)
+![Synced users in Entra ID](screenshots/06-entra-users-synced-4-users.png)
 
 Password hash sync: Maria signs in to the cloud with her on-prem password.
 
-![Cloud sign-in](screenshots/07-maria-cloud-signin-password-sync.png)
+![Cloud sign-in with on-prem password](screenshots/07-maria-cloud-signin-password-sync.png)
 
-## 3. Group-based licensing
+## Group-based licensing
 
-![Licenses inherited from group](screenshots/08-maria-licenses-inherited-from-group.png)
+![Licenses inherited from the synced group](screenshots/08-maria-licenses-inherited-from-group.png)
 
-## 4. MFA with Conditional Access
+## MFA with Conditional Access
 
 CA001 targets only the pilot group, so my admin accounts can't be locked out. I built it in report-only mode first, then enforced it.
 
-![Report-only list](screenshots/09-ca001-policy-list-report-only.png)
-![Report-only result](screenshots/09-ca001-report-only-result.png)
-![Security defaults vs Conditional Access](screenshots/09-security-defaults-replaced-by-ca.png)
-![Enforced: Success](screenshots/10-ca001-enforced-success.png)
-![MFA satisfied](screenshots/10-ca001-mfa-requirement-satisfied.png)
+![CA001 report-only result](screenshots/09-ca001-report-only-result.png)
+![CA001 enforced: Success](screenshots/10-ca001-enforced-success.png)
 
-## 5. Intune
+## Intune
 
 CLIENT02 was joined to Entra ID with a synced user and auto-enrolled in Intune.
 
-![Enrolled](screenshots/11-client02-enrolled-managed-by-intune.png)
-![Managed, sync OK](screenshots/11-client02-managed-sync-successful.png)
+![CLIENT02 managed by Intune](screenshots/11-client02-enrolled-managed-by-intune.png)
 
 **Compliance policy** (minimum OS version). A device with no policy shows Compliant by default, so I proved the policy works by failing it on purpose and then restoring it.
 
-![Compliant](screenshots/12-compliance-both-policies-compliant.png)
-![Assignment](screenshots/12-compliance-policy-assigned-to-group.png)
-![Not compliant](screenshots/12-compliance-policy-noncompliant.png)
-![Failing setting](screenshots/12-compliance-setting-noncompliant.png)
-![Compliant again](screenshots/12-compliance-compliant-again.png)
+![Policy fails on purpose: Not compliant](screenshots/12-compliance-policy-noncompliant.png)
+![Setting restored: Compliant again](screenshots/12-compliance-compliant-again.png)
 
-**Configuration policy** (Settings catalog): sets the Edge home page and Home button. This is the cloud counterpart of the GPO I applied to the Sales OU in my home lab.
+**Configuration policy** (Settings catalog): sets the Edge home page and Home button. This is the cloud counterpart of the GPO I applied to the Sales OU in my home lab. `edge://policy` shows the settings arriving from Intune:
 
-![Succeeded](screenshots/13-config-policy-succeeded.png)
-![edge://policy](screenshots/13-edge-policy-delivered-by-intune.png)
-![Home button](screenshots/13-edge-home-button-visible.png)
+![Edge policies delivered by Intune](screenshots/13-edge-policy-delivered-by-intune.png)
 
 ## Limitations
 
