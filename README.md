@@ -1,4 +1,4 @@
-[README.md](https://github.com/user-attachments/files/36694360/README.md)
+[README (1).md](https://github.com/user-attachments/files/36694494/README.1.md)
 # Hybrid Identity Lab: Entra Cloud Sync, Conditional Access, and Intune
 
 Extends my on-premises lab: **[home-lab-active-directory](https://github.com/Goldstring123/home-lab-active-directory)** (Windows Server 2022 domain `lab.local`, DC01, CLIENT01).
